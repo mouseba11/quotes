@@ -16,7 +16,8 @@
     "start:app": "node src/cli.ts app config/dev/app.json",
     "start:cache": "node src/cli.ts cache config/dev/cache.json",
     "start:runner1": "node src/cli.ts runner config/dev/runner1.json",
-    "start:runner2": "node src/cli.ts runner config/dev/runner2.json"
+    "start:runner2": "node src/cli.ts runner config/dev/runner2.json",
+    "mutation": "node scripts/mutation-check.ts"
   },
   "dependencies": {
     "pdfkit": "^0.21.0"

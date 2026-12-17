@@ -165,6 +165,20 @@ describe("the edge", () => {
     assert.match(status[1]!.lastError!, /could not be reached/);
   });
 
+  test("a runner that already holds every page is sent nothing", async () => {
+    store.put(push);
+    const posts: string[] = [];
+    const fake = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).endsWith("/inventory")) return Response.json({ pages: [push.tokenHash] });
+      posts.push(String(init?.body));
+      return Response.json({ stored: false });
+    }) as typeof fetch;
+    const status = await new RunnerSync(store, [{ name: "r", url: "http://r" }], fake, time.now).runOnce();
+    assert.deepEqual(posts, []);
+    assert.equal(status[0]!.sent, 0);
+    assert.equal(status[0]!.missing, 0);
+  });
+
   test("a runner that answers 404 is told what to check", async () => {
     store.put(push);
     const fake = (async () => new Response("no", { status: 404 })) as typeof fetch;

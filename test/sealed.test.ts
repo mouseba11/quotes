@@ -4,7 +4,7 @@ import path from "node:path";
 import { after, describe, test } from "node:test";
 import { App } from "../src/app/core.ts";
 import {
-  ALREADY_ACCEPTED, DAMAGED, NO_CACHE, NOT_FOUND, REPLACED, STALE, UNKNOWN_ACTION, chainIsIntact, issuesOf, linkFor, pageAct, pageState, publish,
+  ALREADY_ACCEPTED, DAMAGED, NO_CACHE, NOT_FOUND, REPLACED, STALE, UNKNOWN_ACTION, chainIsIntact, issuesOf, linkFor, makeStep, pageAct, pageState, publish,
   pushFor, refillCache, sendQuote, steps, type Issue,
 } from "../src/app/issues.ts";
 import { createQuote, getQuote, updateQuote, changedSinceSent } from "../src/app/records.ts";
@@ -99,6 +99,20 @@ describe("the page's state and taps in the app", () => {
     assert.equal(pageAct(app, guid, { pageHash: issue.page_hash, fromState: doc(accepted).stateHash, action: "accept" }).body.error, ALREADY_ACCEPTED);
     assert.ok(chainIsIntact(keys, issue, steps(app, issue.id)));
     assert.equal(steps(app, issue.id).length, 2);
+  });
+
+  test("a chain is intact only when every step follows the one before, in order", async () => {
+    const { app, issue, guid } = await sentApp();
+    pageAct(app, guid, { pageHash: issue.page_hash, fromState: doc(pageState(app, guid)).stateHash, action: "accept" });
+    const chain = steps(app, issue.id);
+    assert.ok(chainIsIntact(keys, issue, chain));
+    // a step signed by the app but chained to something else: still refused
+    const detached = makeStep(keys, issue.id, 1, "f".repeat(64), "accept", chain[1]!.at_utc, { acceptedAt: chain[1]!.at_utc });
+    assert.ok(!chainIsIntact(keys, issue, [chain[0]!, detached]));
+    assert.ok(!chainIsIntact(keys, issue, [chain[1]!, chain[0]!]));
+    const renumbered = makeStep(keys, issue.id, 5, chain[0]!.state_hash, "accept", chain[1]!.at_utc, { acceptedAt: chain[1]!.at_utc });
+    assert.ok(!chainIsIntact(keys, issue, [chain[0]!, renumbered]));
+    assert.ok(!chainIsIntact(keys, issue, []));
   });
 
   test("every answer is signed over the document", async () => {
@@ -232,6 +246,22 @@ describe("the runner's relay", () => {
     assert.equal(forged.status, 503);
     assert.equal(forged.error, UNAVAILABLE);
     assert.equal(forged.document, good.document);
+  });
+
+  test("a state the app signed for another page is not passed on", async () => {
+    let app!: App;
+    let otherGuid = "";
+    const r = await relayWith(() => {
+      const a = pageState(app, otherGuid);
+      return Response.json(a.body, { status: a.status });
+    });
+    app = r.app;
+    createQuote(app, { customerId: "1", body: "Another job", price: "5" }, 1);
+    const other = await sendQuote(app, 2, 1);
+    otherGuid = guidOf(app, other.issue);
+    const answer = await r.relay.state(r.issue.label, r.guid, r.hash);
+    assert.deepEqual(answer, { status: 503, error: UNAVAILABLE, document: null });
+    assert.equal(r.store.getState(r.hash), null);
   });
 
   test("when the app cannot be reached the page gets 503 and nothing new; a wrong label is not found", async () => {
