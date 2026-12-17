@@ -42,7 +42,7 @@ Each role can also be started on its own: `npm run start:app`, `start:cache`, `s
 
 ```sh
 npm run build      # type check (Node runs the TypeScript directly; nothing is compiled)
-npm test           # 64 tests, including the whole path on real sockets
+npm test           # 88 tests, including the whole path on real sockets
 npm run mutation   # breaks 32 rules that matter one at a time; every one must make a test fail
 ```
 
