@@ -1,0 +1,29 @@
+{
+  "name": "quotes",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Quotes, invoices and purchase orders, with customer pages served from disposable Edge Runners.",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test --test-reporter=spec \"test/**/*.test.ts\"",
+    "check": "npm run build && npm test",
+    "dev": "node src/cli.ts dev config/dev",
+    "user": "node src/cli.ts user config/dev/app.json",
+    "start:app": "node src/cli.ts app config/dev/app.json",
+    "start:cache": "node src/cli.ts cache config/dev/cache.json",
+    "start:runner1": "node src/cli.ts runner config/dev/runner1.json",
+    "start:runner2": "node src/cli.ts runner config/dev/runner2.json"
+  },
+  "dependencies": {
+    "pdfkit": "^0.21.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pdfkit": "^0.17.7",
+    "typescript": "^7.0.2"
+  }
+}
