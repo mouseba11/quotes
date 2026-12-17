@@ -96,7 +96,7 @@ export function invoiceFromQuote(app: App, quoteId: number, userId: number): num
   const now = app.nowUtc();
   const { lastId } = app.db.run(
     "INSERT INTO invoices (customer_id, quote_id, body, amount_cents, status, created_by, created_utc, updated_utc) VALUES (?, ?, ?, ?, 'draft', ?, ?, ?)",
-    quote.customer_id, quote.id, `${quote.number}\n\n${quote.body}`, quote.price_cents, userId, now, now,
+    quote.customer_id, quote.id, quote.body, quote.price_cents, userId, now, now,
   );
   app.audit(userId, "invoice drafted", `draft ${lastId} from ${quote.number}`);
   return lastId;

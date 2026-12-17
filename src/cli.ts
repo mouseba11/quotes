@@ -139,8 +139,11 @@ async function main(): Promise<void> {
       const dir = path.resolve(file);
       run("runner1", ["runner", path.join(dir, "runner1.json")]);
       run("runner2", ["runner", path.join(dir, "runner2.json")]);
-      run("cache", ["cache", path.join(dir, "cache.json")]);
-      run("app", ["app", path.join(dir, "app.json")]);
+      // the cache compares the runners as soon as it starts: give them a moment to listen first
+      setTimeout(() => {
+        run("cache", ["cache", path.join(dir, "cache.json")]);
+        run("app", ["app", path.join(dir, "app.json")]);
+      }, 1000);
       const stop = () => {
         for (const child of children) child.kill("SIGTERM");
         setTimeout(() => process.exit(0), 500);
