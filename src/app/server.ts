@@ -1,6 +1,5 @@
 // The app: staff pages behind sign-in, the PDFs, and the two endpoints the runners use for a customer's page (its state and taps).
-import { HttpError, Router, html, json, listen, readForm, readJson, redirect, text, type Context } from "../http.ts";
-import { RateLimit } from "../http.ts";
+import { HttpError, RateLimit, Router, html, json, listen, readForm, readJson, redirect, text, type Context } from "../http.ts";
 import { COOKIE, clearCookie, cookieValue, sameOrigin, sessionCookie, setPassword, signIn, signOut, userFor, passwordMatches, type User } from "./auth.ts";
 import {
   App, BUSINESS_DEFAULTS, Refused, compose, formatMoney, getBusiness, localDate, saveBusiness, showDate, showTime, type Template,
@@ -39,6 +38,11 @@ function money(app: App, cents: number): string {
 
 function amountInput(cents: number | undefined): string {
   return cents === undefined ? "" : (cents / 100).toFixed(2);
+}
+
+/** Where to go after signing in: a path on this site only ("/\\evil" and "//evil" are other sites to a browser). */
+export function safeNext(next: string | undefined): string {
+  return next && /^\/(?![\/\\])[^\s]*$/.test(next) ? next : "/";
 }
 
 export function buildRouter(app: App): Router {
@@ -92,7 +96,7 @@ export function buildRouter(app: App): Router {
     const form = await readForm(ctx.req);
     try {
       const token = signIn(app, form.email ?? "", form.password ?? "");
-      const next = (form.next ?? "/").startsWith("/") && !(form.next ?? "").startsWith("//") ? form.next || "/" : "/";
+      const next = safeNext(form.next);
       redirect(ctx.res, next, { "Set-Cookie": sessionCookie(app, token) });
     } catch (error) {
       if (error instanceof Refused) return loginPage(ctx, error.message, 401);

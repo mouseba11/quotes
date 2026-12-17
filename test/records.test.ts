@@ -8,6 +8,7 @@ import {
   markInvoicePaid, updateInvoice, updatePurchaseOrder, ISSUED_CANNOT_CHANGE,
 } from "../src/app/documents.ts";
 import { renderPdf } from "../src/app/pdf.ts";
+import { safeNext } from "../src/app/server.ts";
 import { copyQuote, createQuote, getQuote, listQuotes, saveParty, updateQuote, ACCEPTED_CANNOT_CHANGE } from "../src/app/records.ts";
 import { clock, makeApp } from "./helpers.ts";
 
@@ -203,6 +204,11 @@ describe("sign-in", () => {
     const row = app.db.get<{ password_hash: string }>("SELECT password_hash FROM users")!;
     assert.ok(passwordMatches("correct horse battery", row.password_hash));
     assert.ok(!passwordMatches("correct horse batterY", row.password_hash));
+  });
+
+  test("after sign-in only a path on this site is followed", () => {
+    assert.equal(safeNext("/quotes/1?x=2"), "/quotes/1?x=2");
+    for (const bad of ["//evil.test", "/\\evil.test", "https://evil.test", "", undefined, "/ x", "quotes"]) assert.equal(safeNext(bad), "/", String(bad));
   });
 
   test("a post must come from the app's own pages", () => {

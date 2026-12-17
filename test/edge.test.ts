@@ -27,7 +27,7 @@ describe("the edge", () => {
 
   async function freshPush(): Promise<PushedPage> {
     const app = makeApp({ keys, now: time.now, settings: { edgeCacheUrl: null } });
-    createQuote(app, { customerId: "1", body: "Window cleaning, monthly", price: "80" }, 1);
+    createQuote(app, { customerId: "1", body: "Gutter cleaning, monthly", price: "80" }, 1);
     await sendQuote(app, 1, 1);
     return asPush(pushFor(app, issuesOf(app, 1)[0]!))!;
   }
@@ -58,7 +58,7 @@ describe("the edge", () => {
   });
 
   for (const [what, change, reason] of [
-    ["a changed page", (p: PushedPage) => ({ ...p, html: p.html.replace("Window", "Door") }), "The page does not match its seal."],
+    ["a changed page", (p: PushedPage) => ({ ...p, html: p.html.replace("Gutter", "Roof") }), "The page does not match its seal."],
     ["a changed label", (p: PushedPage) => ({ ...p, label: "Q999999" }), "The push was not signed by the app."],
     ["a changed policy", (p: PushedPage) => ({ ...p, policy: p.policy + "; script-src *" }), "The push was not signed by the app."],
     ["a later expiry", (p: PushedPage) => ({ ...p, expiresUtc: "2099-01-01T00:00:00Z" }), "The push was not signed by the app."],
@@ -77,7 +77,7 @@ describe("the edge", () => {
 
   test("a different page for a link already held is refused: pages are never replaced", async () => {
     store.put(push);
-    const other = { ...push, html: push.html.replace("Window", "Gutter") };
+    const other = { ...push, html: push.html.replace("Gutter", "Drain") };
     other.pageHash = edgeSeal.sha256(other.html);
     other.pageSignature = keys.sign(appSeal.pageText(other.pageHash));
     other.pushSignature = keys.sign(appSeal.pushText(other.tokenHash, other.label, other.pageHash, edgeSeal.sha256(other.policy), other.keyId, other.expiresUtc));
@@ -88,7 +88,7 @@ describe("the edge", () => {
   test("a page changed on disk is never served or passed on, and the same push puts it back", () => {
     store.put(push);
     const file = path.join(store.root, push.tokenHash.slice(0, 2), `${push.tokenHash}.html`);
-    writeFileSync(file, readFileSync(file, "utf8").replace("Window", "Fence"));
+    writeFileSync(file, readFileSync(file, "utf8").replace("Gutter", "Fence"));
     assert.throws(() => store.get(push.tokenHash), PageDamagedError);
     assert.equal(store.pushFor(push.tokenHash), null);
     assert.deepEqual(store.put(push), { outcome: "stored" });
