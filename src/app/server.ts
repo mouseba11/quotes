@@ -107,7 +107,7 @@ export function buildRouter(app: App): Router {
 
   function loginPage(ctx: Context, problem: string | null, status = 200): void {
     const next = ctx.url.searchParams.get("next") ?? "/";
-    html(ctx.res, status, layout({ title: "Sign in", user: null, notice: problem ? { kind: "bad", text: problem } : null }, `
+    html(ctx.res, status, layout({ title: "Sign in", user: null, notice: problem ? { kind: "bad", text: problem } : noticeFrom(ctx.url) }, `
       <div class="card signin"><h1>Sign in</h1>
       <form method="post" action="/login">
         <input type="hidden" name="next" value="${esc(next)}">
@@ -268,8 +268,7 @@ export function buildRouter(app: App): Router {
     const latest = issuesOf(app, quote.id)[0];
     const pdf = await renderPdf(business, {
       title: "Quote", number: quote.number,
-      facts: [...dateFact("Date", localDate(new Date(latest?.minted_utc ?? quote.updated_utc), business.timeZone)),
-        ...(latest ? dateFact("Valid until", localDate(expiresAt(latest.minted_utc), business.timeZone)) : [])],
+      facts: dateFact("Date", localDate(new Date(latest?.minted_utc ?? quote.updated_utc), business.timeZone)),
       toLabel: "Prepared for", to: customer, body: quote.body, amountCents: quote.price_cents, amountLabel: "Total",
       footer: business.quoteTerms, draft: quote.status === "draft",
       stamp: latest && !changedSinceSent(app, quote) ? stamp(quote.number, latest.content_hash) : null,

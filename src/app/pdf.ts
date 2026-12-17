@@ -45,7 +45,7 @@ export function renderPdf(business: Business, input: PdfInput): Promise<Buffer> 
   // the document
   doc.font("Helvetica-Bold").fontSize(20).fillColor(INK).text(input.title.toUpperCase(), left, 50, { width, align: "right" });
   doc.font("Helvetica").fontSize(10).text(input.number ?? "Draft", { width, align: "right" });
-  for (const [label, value] of input.facts) doc.fillColor(MUTED).text(`${label}: `, { width, align: "right", continued: true }).fillColor(INK).text(value);
+  for (const [label, value] of input.facts) doc.fillColor(INK).text(`${label}: ${value}`, { width, align: "right" });
   let y = Math.max(afterBusiness, doc.y) + 20;
 
   doc.moveTo(left, y).lineTo(right, y).strokeColor(LINE).stroke();
