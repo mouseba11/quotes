@@ -1,6 +1,6 @@
 // The app: staff pages behind sign-in, the PDFs, and the two endpoints the runners use for a customer's page (its state and taps).
 import { HttpError, RateLimit, Router, html, json, listen, readForm, readJson, redirect, text, type Context } from "../http.ts";
-import { COOKIE, clearCookie, cookieValue, sameOrigin, sessionCookie, setPassword, signIn, signOut, userFor, passwordMatches, type User } from "./auth.ts";
+import { COOKIE, clearCookie, cookieValue, sameOrigin, sessionCookie, setPassword, signIn, signOut, userFor, localUser, passwordMatches, type User } from "./auth.ts";
 import {
   App, BUSINESS_DEFAULTS, Refused, compose, formatMoney, getBusiness, localDate, saveBusiness, showDate, showTime, type Template,
 } from "./core.ts";
@@ -50,8 +50,11 @@ export function buildRouter(app: App): Router {
   const router = new Router();
 
   // Every staff route needs a signed-in person, and every staff post must come from the app's own pages.
+  // In dev mode (this computer only, see AppSettings.devMode) there is no sign-in: every page is used as the local account.
+  const currentUser = (ctx: Context): User | null => (app.settings.devMode ? localUser(app) : userFor(app, cookieValue(ctx.req.headers.cookie)));
+
   const staff = (handler: (ctx: Staff) => Promise<void> | void) => async (ctx: Context) => {
-    const user = userFor(app, cookieValue(ctx.req.headers.cookie));
+    const user = currentUser(ctx);
     if (!user) return redirect(ctx.res, `/login?next=${encodeURIComponent(ctx.url.pathname + ctx.url.search)}`);
     if (ctx.req.method === "POST" && !sameOrigin(ctx.req.headers)) return text(ctx.res, 403, "This form was not sent from this site's own page, so nothing was changed.");
     const staffCtx = Object.assign(ctx, { user });
@@ -89,8 +92,9 @@ export function buildRouter(app: App): Router {
 
   // ---------------------------------------------------------------- sign-in
 
-  router.get("/login", (ctx) => loginPage(ctx, null));
+  router.get("/login", (ctx) => (app.settings.devMode ? redirect(ctx.res, safeNext(ctx.url.searchParams.get("next") ?? undefined)) : loginPage(ctx, null)));
   router.post("/login", async (ctx) => {
+    if (app.settings.devMode) return redirect(ctx.res, "/");
     if (!sameOrigin(ctx.req.headers)) return text(ctx.res, 403, "This form was not sent from this site's own page.");
     if (!signInLimit.take(ctx.remote)) return loginPage(ctx, "Too many sign-in attempts. Please wait a minute.", 429);
     const form = await readForm(ctx.req);
@@ -642,12 +646,13 @@ export function buildRouter(app: App): Router {
       ${templates.map((t) => `<form method="post" action="/settings/templates/${esc(t.name)}" class="card"><h3>${esc(t.name)}</h3>
         ${field("Subject", "subject", t.subject)}${field("Message", "body", t.body, { textarea: "short" })}
         <div class="actions"><button class="quiet" type="submit">Save template</button></div></form>`).join("")}
+      ${ctx.user.local ? `<p class="muted">Dev mode: this app is running on this computer only, so there is no sign-in or password.</p>` : `
       <h2>Your password</h2>
       <form method="post" action="/settings/password" class="card">
         ${field("Current password", "current", "", { type: "password", required: true })}
         ${field("New password", "password", "", { type: "password", required: true, hint: "At least 12 characters." })}
         <div class="actions"><button class="quiet" type="submit">Change password</button></div>
-      </form>`);
+      </form>`}`);
   }));
   router.post("/settings", staff(async (ctx) => {
     const form = await readForm(ctx.req);
@@ -669,6 +674,7 @@ export function buildRouter(app: App): Router {
   }));
   router.post("/settings/password", staff(async (ctx) => {
     const form = await readForm(ctx.req);
+    if (ctx.user.local) throw new Refused("Dev mode has no password to change.");
     const row = app.db.get<{ password_hash: string }>("SELECT password_hash FROM users WHERE id = ?", ctx.user.id)!;
     if (!passwordMatches(form.current ?? "", row.password_hash)) throw new Refused("The current password is not right.");
     setPassword(app, ctx.user.id, form.password ?? "");
@@ -676,7 +682,7 @@ export function buildRouter(app: App): Router {
   }));
 
   router.otherwise((ctx) => {
-    const user = userFor(app, cookieValue(ctx.req.headers.cookie));
+    const user = currentUser(ctx);
     page(ctx, { title: "Not found", user }, `<h1>Not found</h1><p><a href="/">Back to the start</a></p>`, 404);
   });
   return router;

@@ -77,7 +77,7 @@ export function layout(options: PageOptions, body: string): string {
   const nav = options.user
     ? `<nav>${SECTIONS.map(([key, label]) => `<a href="/${key}"${options.section === key ? ' class="on"' : ""}>${label}</a>`).join("")}</nav>
        <span class="muted">${esc(options.user.name)}</span>
-       <form method="post" action="/logout"><button class="quiet" type="submit">Sign out</button></form>`
+       ${options.user.local ? "" : `<form method="post" action="/logout"><button class="quiet" type="submit">Sign out</button></form>`}`
     : "";
   return `<!DOCTYPE html>
 <html lang="en">

@@ -14,6 +14,8 @@ export interface User {
   email: string;
   name: string;
   active: number;
+  /** Set only on dev mode's built-in local account. */
+  local?: boolean;
 }
 
 const N = 16384;
@@ -82,6 +84,20 @@ export function userFor(app: App, token: string | null): User | null {
   );
   if (!row || !row.active || row.expires_utc <= app.nowUtc()) return null;
   return { id: row.id, email: row.email, name: row.name, active: row.active };
+}
+
+/** The account dev mode works as. Its password hash is no scrypt hash, so nobody can sign in as it on a real install. */
+export const LOCAL_EMAIL = "local@quotes.invalid";
+
+/** In dev mode, the built-in local account, made on first use; it is marked `local` so the pages leave out sign-out and password. */
+export function localUser(app: App): User & { local: true } {
+  let row = app.db.get<User>("SELECT id, email, name, active FROM users WHERE email = ?", LOCAL_EMAIL);
+  if (!row) {
+    app.db.run("INSERT INTO users (email, name, password_hash, created_utc) VALUES (?, ?, '!dev mode: no password', ?)", LOCAL_EMAIL, "Local (dev mode)", app.nowUtc());
+    app.audit(null, "user added", `${LOCAL_EMAIL} (dev mode)`);
+    row = app.db.get<User>("SELECT id, email, name, active FROM users WHERE email = ?", LOCAL_EMAIL)!;
+  }
+  return { id: row.id, email: row.email, name: row.name, active: row.active, local: true };
 }
 
 export function cookieValue(header: string | undefined, name = COOKIE): string | null {

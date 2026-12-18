@@ -31,7 +31,12 @@ export interface AppSettings {
   sessionHours: number;
   /** Set when staff reach the app over https, so the sign-in cookie is sent over https only. */
   secureCookies: boolean;
+  /** For running on this computer only: no sign-in, every page is used as one built-in local account. Refused unless the app
+   *  listens on a loopback address. `node src/cli.ts dev` writes it; a real install never sets it. */
+  devMode: boolean;
 }
+
+const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
 
 function fail(message: string): never {
   throw new Error(`App settings: ${message}`);
@@ -66,8 +71,11 @@ export function readAppSettings(value: unknown): AppSettings {
   };
   const relay = v.relayAllowedAddresses ?? [];
   if (!Array.isArray(relay) || relay.some((a) => typeof a !== "string")) fail("relayAllowedAddresses must be a list of IP addresses.");
+  const host = optionalString(v, "host") ?? "127.0.0.1";
+  const devMode = v.devMode === true;
+  if (devMode && !LOOPBACK.has(host)) fail(`devMode turns off sign-in, so it is for this computer only: host must be 127.0.0.1, ::1 or localhost, not "${host}".`);
   return {
-    host: optionalString(v, "host") ?? "127.0.0.1",
+    host,
     port: v.port as number,
     databasePath,
     signingKeyPath,
@@ -78,6 +86,7 @@ export function readAppSettings(value: unknown): AppSettings {
     cacheSyncMinutes: typeof v.cacheSyncMinutes === "number" && v.cacheSyncMinutes > 0 ? v.cacheSyncMinutes : 10,
     sessionHours: typeof v.sessionHours === "number" && v.sessionHours > 0 ? v.sessionHours : 12,
     secureCookies: v.secureCookies === true,
+    devMode,
   };
 }
 

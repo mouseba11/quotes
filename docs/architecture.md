@@ -81,6 +81,7 @@ Every role reads one JSON file at start and refuses to start when something requ
 | `cacheSyncMinutes` | no (10) | how often the app refills the cache |
 | `sessionHours` | no (12) | how long a staff sign-in lasts |
 | `secureCookies` | no | set when staff reach the app over https |
+| `devMode` | no (false) | for running on your own computer: no sign-in, every page is used as a built-in local account. Refused unless `host` is 127.0.0.1, ::1 or localhost. `npm run dev` turns it on in `config/dev/app.json`. Never set it on a real install: one behind a reverse proxy also listens on 127.0.0.1 |
 
 ### cache
 
