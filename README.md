@@ -18,11 +18,14 @@ Needs Node 26 or later. Nothing else to install beyond `npm install`.
 ```sh
 npm install
 npm run dev                                  # first run writes config/dev/*.json and makes keys in config/dev/keys
-QUOTES_PASSWORD='a long password' npm run user -- you@example.com "Your Name"   # in another terminal
 ```
 
-Then open http://127.0.0.1:5200, sign in, and fill in **Settings** (the business name is required; payment details are needed
-before an invoice can be issued).
+Then open http://127.0.0.1:5200 and fill in **Settings** (the business name is required; payment details are needed before an
+invoice can be issued).
+
+Locally there is no sign-in: `npm run dev` runs the app in **dev mode** (`devMode` in `config/dev/app.json`), where every page is
+used as a built-in local account. Dev mode only starts on a loopback address (127.0.0.1, ::1 or localhost). A real install leaves
+it off and adds staff accounts with `QUOTES_PASSWORD='a long password' node src/cli.ts user <app.json> <email> "<Name>"`.
 
 `npm run dev` starts four processes from this one project, each on its own ports:
 
@@ -42,7 +45,7 @@ Each role can also be started on its own: `npm run start:app`, `start:cache`, `s
 
 ```sh
 npm run build      # type check (Node runs the TypeScript directly; nothing is compiled)
-npm test           # 88 tests, including the whole path on real sockets
+npm test           # 93 tests, including the whole path on real sockets
 npm run mutation   # breaks 32 rules that matter one at a time; every one must make a test fail
 ```
 

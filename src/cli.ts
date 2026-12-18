@@ -5,9 +5,10 @@
 //   node src/cli.ts keys   <folder>             makes the signing and link keys (never overwrites)
 //   node src/cli.ts user   <app.json> <email> <name>   adds a staff account (password from QUOTES_PASSWORD, or asked for)
 //   node src/cli.ts dev    <folder>             writes a local set of settings if there are none, then runs the app, the
-//                                               cache and two runners together, each on its own ports
+//                                               cache and two runners together, each on its own ports; the app is in dev
+//                                               mode, with no sign-in
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
@@ -45,7 +46,7 @@ export function writeDevSettings(folder: string): void {
       host: local, port: 5200, databasePath: path.join(data, "quotes.db"),
       signingKeyPath: path.join(keys, "signing.pem"), linkKeyPath: path.join(keys, "link.key"),
       publicBaseUrl: "http://127.0.0.1:5210", edgeCacheUrl: "http://127.0.0.1:5201",
-      relayAllowedAddresses: [local], cacheSyncMinutes: 10, sessionHours: 12, secureCookies: false,
+      relayAllowedAddresses: [local], cacheSyncMinutes: 10, sessionHours: 12, secureCookies: false, devMode: true,
     },
     "cache.json": {
       host: local, port: 5201, storePath: path.join(data, "cache"), publicKeyPath: path.join(keys, "public.pem"), appAddresses: [local],
@@ -68,6 +69,13 @@ export function writeDevSettings(folder: string): void {
       console.log(`wrote ${file}`);
     }
   }
+  // a local app.json written before dev mode existed: turn it on, so the local set needs no sign-in either
+  const appFile = path.join(dir, "app.json");
+  const app = JSON.parse(readFileSync(appFile, "utf8")) as Record<string, unknown>;
+  if (!("devMode" in app)) {
+    writeFileSync(appFile, JSON.stringify({ ...app, devMode: true }, null, 2) + "\n");
+    console.log(`turned on devMode in ${appFile}`);
+  }
   if (!existsSync(path.join(keys, "signing.pem"))) {
     generateKeys(keys);
     console.log(`made keys in ${keys}`);
@@ -83,7 +91,8 @@ async function main(): Promise<void> {
       const app = new App(new Db(settings.databasePath), settings);
       const running = await startApp(app);
       console.log(`app: staff pages on http://${settings.host}:${running.port}`);
-      if (!app.db.get("SELECT 1 FROM users")) console.warn(`app: there is no staff account yet; add one with: node src/cli.ts user ${file} <email> <name>`);
+      if (settings.devMode) console.log("app: dev mode: no sign-in, for this computer only");
+      else if (!app.db.get("SELECT 1 FROM users")) console.warn(`app: there is no staff account yet; add one with: node src/cli.ts user ${file} <email> <name>`);
       stopOnSignal(async () => {
         await running.close();
         app.db.close();
